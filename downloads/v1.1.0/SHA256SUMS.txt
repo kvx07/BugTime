@@ -1,0 +1,2 @@
+5ec498ed7412f13cdeabaa474fee89291fdbf4e83a0acdf13ff81f1882009020  BugTime-offline.zip
+88ac8d5f3fd22c6e199aea441f0d959fe4f2380a70dc11723ab3ec1cb1ee851f  BugTime-web.zip
