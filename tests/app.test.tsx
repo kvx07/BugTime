@@ -43,6 +43,24 @@ beforeEach(() => {
   localStorage.clear()
 })
 afterEach(cleanup)
+test('the lobby displays the preloaded artwork directly, including inline images', () => {
+  const preload = document.createElement('link')
+  preload.id = 'city'
+  preload.rel = 'preload'
+  preload.as = 'image'
+  preload.href =
+    'data:image/png;base64,' +
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  document.head.append(preload)
+  try {
+    render(<App />)
+    const image = document.querySelector<HTMLImageElement>('img.hero-art')
+    expect(image?.src).toBe(preload.href)
+    expect(image?.alt).toBe('')
+  } finally {
+    preload.remove()
+  }
+})
 test('search, filters, page navigation and bookmarks', async () => {
   render(<App />)
   expect(document.querySelectorAll('.task-link').length).toBe(10)

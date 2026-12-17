@@ -4,13 +4,15 @@
 
 **回到 Bug 被修复之前，亲手改一遍，再看当年的开发者怎么改。**
 
-[**在线试玩**](https://kvx07.github.io/BugTime/) · [下载离线版](https://kvx07.github.io/BugTime/downloads/v1.0.0/BugTime-offline.zip) · [English](README.md) · [贡献题目](CONTRIBUTING.md) · [原始提交索引](src/challenges/upstream.json)
+[**在线试玩**](https://kvx07.github.io/BugTime/) · [下载离线版](https://kvx07.github.io/BugTime/downloads/v1.0.1/BugTime-offline.zip) · [English](README.md) · [贡献题目](CONTRIBUTING.md) · [原始提交索引](src/challenges/upstream.json)
 
 每月的会议都定在 UTC+10 的早上 06:31。日期加一个月，怎么变成了前一天晚上 20:31？这是第一关，改编自 [Day.js #957](https://github.com/iamkun/dayjs/pull/957)。
 
 ## 立即试玩
 
-[直接进入第一关](https://kvx07.github.io/BugTime/#/challenge/001)，或者[下载离线压缩包](https://kvx07.github.io/BugTime/downloads/v1.0.0/BugTime-offline.zip)，解压后用浏览器打开 **BugTime.html**。题目、字体和执行器都内置在文件里，可断网使用。
+[直接进入第一关](https://kvx07.github.io/BugTime/#/challenge/001)，或者[下载离线压缩包](https://kvx07.github.io/BugTime/downloads/v1.0.1/BugTime-offline.zip)，解压后用浏览器打开 **BugTime.html**。题目、字体和执行器都内置在文件里，可断网使用。
+
+[![第一关展示了 Day.js 的时区问题、代码编辑器和失败用例中的预期与实际时间](docs/dayjs-zh.png)](https://kvx07.github.io/BugTime/#/challenge/001)
 
 从源码启动需要 Node.js 22.13+ 或 24 LTS，以及 npm。
 

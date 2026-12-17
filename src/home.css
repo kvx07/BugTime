@@ -71,7 +71,7 @@
   width: min(100%, 860px);
   height: 100%;
   z-index: -2;
-  background: var(--scene) right center / 100% 100% no-repeat;
+  pointer-events: none;
   mask-image: linear-gradient(90deg, transparent, #000 26%);
 }
 .hero:before {

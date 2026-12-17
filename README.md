@@ -4,7 +4,7 @@
 
 **Travel back in time. Fix a real open-source bug. Compare your patch with the maintainer’s.**
 
-[**Play now**](https://kvx07.github.io/BugTime/) · [Download offline ZIP](https://kvx07.github.io/BugTime/downloads/v1.0.0/BugTime-offline.zip) · [简体中文](README.zh-CN.md) · [Add a challenge](CONTRIBUTING.md) · [Upstream sources](src/challenges/upstream.json)
+[**Play now**](https://kvx07.github.io/BugTime/) · [Download offline ZIP](https://kvx07.github.io/BugTime/downloads/v1.0.1/BugTime-offline.zip) · [简体中文](README.zh-CN.md) · [Add a challenge](CONTRIBUTING.md) · [Upstream sources](src/challenges/upstream.json)
 
 A recurring meeting starts at 06:31 in UTC+10. Move it one month forward and suddenly it starts at **20:31 on the previous day**. Can you fix it before reading the original patch?
 
@@ -12,7 +12,9 @@ That’s challenge **#001**, adapted from [Day.js #957](https://github.com/iamku
 
 ## Play
 
-[Start with the Day.js challenge](https://kvx07.github.io/BugTime/#/challenge/001) or [download the offline ZIP](https://kvx07.github.io/BugTime/downloads/v1.0.0/BugTime-offline.zip), extract it, and open **BugTime.html** in a modern browser. The editor, exercises, and WASM runtime are all in the file. It works offline and needs no account.
+[Start with the Day.js challenge](https://kvx07.github.io/BugTime/#/challenge/001) or [download the offline ZIP](https://kvx07.github.io/BugTime/downloads/v1.0.1/BugTime-offline.zip), extract it, and open **BugTime.html** in a modern browser. The editor, exercises, and WASM runtime are all in the file. It works offline and needs no account.
+
+[![First Day.js challenge with a JavaScript editor and the expected and actual times in the failing test](docs/dayjs-en.png)](https://kvx07.github.io/BugTime/#/challenge/001)
 
 For development, use Node.js 22.13+ or 24 LTS and npm.
 

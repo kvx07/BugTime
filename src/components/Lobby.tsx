@@ -56,6 +56,8 @@ function Header({ section }: { section: Section }) {
 
 function Hero() {
   const { p, t } = usePlayer()
+  // The portable image data URL exceeds Chromium's CSS custom property size limit.
+  const [art] = useState(() => document.querySelector<HTMLLinkElement>('#city')?.href)
   const [date, setDate] = useState(() => new Date())
   useEffect(() => {
     const interval = window.setInterval(() => setDate(new Date()), 30000)
@@ -71,7 +73,7 @@ function Hero() {
       : t('开始挑战', 'Start challenge')
   return (
     <section className={'hero' + (p.lang === 'en' ? ' en' : '')}>
-      <div className="hero-art" />
+      <img className="hero-art" src={art} alt="" draggable={false} />
       <div className="hero-sparkles" aria-hidden>
         <i />
         <i />
