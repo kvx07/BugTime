@@ -88,3 +88,47 @@ export function badgeUrl(solved: number, total: number) {
 </svg>`
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
 }
+export function renderSprintCard(
+  c: CanvasRenderingContext2D,
+  city: CanvasImageSource | null,
+  seed: string,
+  answers: number[],
+  labels: string[],
+  lang: string,
+) {
+  const zh = lang === 'zh'
+  const sans = 'Space, Arial, "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif'
+  c.fillStyle = '#201359'
+  c.fillRect(0, 0, 1200, 630)
+  if (city) c.drawImage(city, -98, -8, 1320, 440)
+  const tint = c.createLinearGradient(0, 0, 1120, 0)
+  tint.addColorStop(0, '#1c1054')
+  tint.addColorStop(0.39, '#1c1054f8')
+  tint.addColorStop(0.75, '#1c105400')
+  c.fillStyle = tint
+  c.fillRect(0, 0, 1200, 432)
+  c.textBaseline = 'middle'
+  const write = (value: string, x: number, y: number, size: number, color: string, limit = 1050) => {
+    c.font = '700 ' + size + 'px ' + sans
+    c.fillStyle = color
+    c.fillText(value, x, y, limit)
+  }
+  write('BugTime', 62, 74, 48, '#fff')
+  write(zh ? '补丁速答' : 'Patch Sprint', 308, 74, 34, '#c6b9ff')
+  write(seed[0] === 'r' ? '#' + seed.slice(1).toUpperCase() : seed, 64, 158, 30, '#ffdc75')
+  const score = answers.filter((n) => n === 0).length
+  write(String(score), 56, 263, 152, '#acfc70')
+  write('/ 5', 168, 275, 78, 'white')
+  write(zh ? '你能修好几个？' : 'How many can you fix?', 65, 372, 38, '#fff', 605)
+  c.fillStyle = '#16102f'
+  c.fillRect(0, 432, 1200, 198)
+  labels.forEach((name, index) => {
+    const x = 64 + index * 220
+    const ok = answers[index] === 0
+    const shade = ok ? '#acfc70' : '#ff8b9a'
+    c.fillStyle = ok ? '#2c4532' : '#502c46'
+    c.fillRect(x, 477, 188, 48)
+    write((ok ? '✓' : '×') + '   0' + (index + 1), x + 52, 501, 27, shade)
+    write(name, x, 570, 28, '#fff', 200)
+  })
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { diffLines } from 'diff'
+import { Diff, edits } from './Diff'
 import {
+  History,
   Bot,
   CheckCircle2,
   CodeXml,
@@ -16,40 +17,18 @@ import { usePlayer } from '../context'
 import { run } from '../engine/run'
 import type { Report } from '../engine/sandbox'
 
-export function edits(a: string, b: string) {
-  const chunks = diffLines(a.trimEnd() + '\n', b.trimEnd() + '\n')
-  return chunks.reduce(
-    (counts, c) => {
-      if (c.added) counts.add += c.count ?? 0
-      if (c.removed) counts.remove += c.count ?? 0
-      return counts
-    },
-    { add: 0, remove: 0 },
-  )
-}
-function Diff({ from, to, excerpt }: { from?: string; to?: string; excerpt?: string }) {
-  const lines =
-    excerpt?.split('\n') ??
-    diffLines(from!.trimEnd() + '\n', to!.trimEnd() + '\n').flatMap((c) =>
-      c.value
-        .split('\n')
-        .slice(0, -1)
-        .map((line) => (c.added ? '+' : c.removed ? '-' : ' ') + line),
-    )
-  return (
-    <pre className="diff-view">
-      {lines.map((line, i) => (
-        <span key={i} className={line[0] === '+' ? 'plus' : line[0] === '-' ? 'minus' : ''}>
-          <i>{line[0]}</i>
-          {line.slice(1) || ' '}
-        </span>
-      ))}
-    </pre>
-  )
-}
-
 type ReviewTab = 'mine' | 'original' | 'exercise' | 'ai'
-export default function Review({ task, win, share }: { task: Challenge; win: Win; share: () => void }) {
+export default function Review({
+  task,
+  win,
+  share,
+  history,
+}: {
+  task: Challenge
+  win: Win
+  share: () => void
+  history?: () => void
+}) {
   const { t } = usePlayer()
   const [tab, show] = useState<ReviewTab>('original')
   const [benchmark, result] = useState<Report>()
@@ -85,6 +64,12 @@ export default function Review({ task, win, share }: { task: Challenge; win: Win
           {t('分享', 'Share')}
         </button>
       </div>
+      {history && (
+        <button className="review-history" onClick={history}>
+          <History size={17} />
+          {t('查看运行历史', 'View run history')}
+        </button>
+      )}
       <div className="explain">
         <h3>{t('为什么会出错？', 'What went wrong?')}</h3>
         <p>{t(...task.why)}</p>

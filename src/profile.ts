@@ -1,5 +1,8 @@
+import { localDate } from './date'
+import { validateSprints, type Sprints } from './sprint'
 import type { Lang } from './challenges/model'
 import { challenges } from './challenges'
+import { validateHistory, type Checkpoint } from './runHistory'
 
 export type Draft = {
   code: string
@@ -10,6 +13,7 @@ export type Draft = {
 }
 export type Win = Draft & { finished: string }
 export type Entry = {
+  runs?: Checkpoint[]
   saved?: boolean
   draft?: Draft
   win?: Win
@@ -22,6 +26,7 @@ export interface Profile {
   avatar: number
   entries: Record<string, Entry>
   days: string[]
+  sprints?: Sprints
 }
 export const initial: Profile = {
   lang: 'zh',
@@ -32,6 +37,9 @@ export const initial: Profile = {
   days: [],
 }
 export const storageKey = 'bugtime:player:1'
+export function languageFor(locale: string): Lang {
+  return /^zh(?:-|$)/i.test(locale) ? 'zh' : 'en'
+}
 export function readProfile(): Profile {
   try {
     const json = localStorage.getItem(storageKey)
@@ -39,7 +47,7 @@ export function readProfile(): Profile {
   } catch {
     /* Storage may be disabled in private browsing. */
   }
-  return initial
+  return { ...initial, lang: languageFor(globalThis.navigator?.language || 'zh') }
 }
 
 export function validateProfile(raw: unknown): Profile {
@@ -58,14 +66,16 @@ export function validateProfile(raw: unknown): Profile {
     !Array.isArray(p.days) ||
     !p.days.every((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) ||
     !p.entries ||
-    typeof p.entries !== 'object'
+    typeof p.entries !== 'object' ||
+    Array.isArray(p.entries)
   )
     return error()
   const entries: Profile['entries'] = {}
   const count = (v: number) => Number.isSafeInteger(v) && v >= 0
-  for (const { key } of challenges) {
+  for (const { key, tests } of challenges) {
     const e = p.entries[key]
-    if (!e) continue
+    if (e === undefined) continue
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return error()
     for (const d of [e.win, e.draft]) {
       if (
         d !== undefined &&
@@ -82,7 +92,13 @@ export function validateProfile(raw: unknown): Profile {
     if (e.win && (typeof e.win.finished !== 'string' || !Number.isFinite(Date.parse(e.win.finished))))
       return error()
     if (e.best !== undefined && !count(e.best)) return error()
-    entries[key] = { saved: !!e.saved, draft: e.draft, win: e.win, best: e.best }
+    entries[key] = {
+      saved: !!e.saved,
+      draft: e.draft,
+      win: e.win,
+      best: e.best,
+      ...(e.runs !== undefined && { runs: validateHistory(e.runs, tests.length) }),
+    }
   }
   return {
     name: p.name,
@@ -90,15 +106,12 @@ export function validateProfile(raw: unknown): Profile {
     lang: p.lang,
     dark: p.dark,
     days: [...new Set(p.days)],
+    ...(p.sprints !== undefined && { sprints: validateSprints(p.sprints) }),
     entries,
   }
 }
 
-export function localDate(date = new Date()) {
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((n) => String(n).padStart(2, '0'))
-    .join('-')
-}
+export { localDate }
 export function streak(days: string[], today = new Date()) {
   const d = new Date(today)
   const set = new Set(days)

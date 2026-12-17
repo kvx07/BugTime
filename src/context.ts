@@ -3,8 +3,10 @@ import type { Entry, Profile } from './profile'
 import type { Local } from './challenges/model'
 
 type Session = {
+  volatile: boolean
   p: Profile
   set: Dispatch<SetStateAction<Profile>>
+  replaceProfile: (profile: Profile) => boolean
   update: (key: string, patch: Partial<Entry>) => void
   notify: (message: string) => void
   profile: () => void

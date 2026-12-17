@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Check,
@@ -20,22 +20,27 @@ import {
   Timer,
   Trophy,
   CodeXml,
+  Undo2,
+  Redo2,
 } from 'lucide-react'
 import type { Challenge } from '../challenges/model'
 import { challenges } from '../challenges'
 import { clock, recordWin, statusOf, type Draft, type Win } from '../profile'
 import { playLink, usePlayer } from '../context'
 import { run } from '../engine/run'
+import { checkpoint, keepRecent, type Checkpoint } from '../runHistory'
 import type { Report } from '../engine/sandbox'
 import { BookmarkBtn, Difficulty, Estimate, Logo, Modal, Preferences, Project } from './Common'
 import { TrophyArt } from './Art'
 import TestConsole from './TestConsole'
-import Editor from './Editor'
+import Editor, { type EditorHandle } from './Editor'
+import RunHistory from './RunHistory'
 import Review from './Review'
 import Share from './Share'
 import './workbench.css'
+import './history.css'
 
-type Dialog = 'success' | 'share' | 'reset' | 'reveal' | 'pause' | 'retry' | null
+type Dialog = 'success' | 'share' | 'reset' | 'reveal' | 'pause' | 'retry' | 'runs' | null
 type Panel = 'problem' | 'code' | 'tests'
 const blank = (task: Challenge): Draft => ({
   code: task.starter,
@@ -136,11 +141,25 @@ function Description({
   )
 }
 
-export default function Workbench({ task, back }: { task: Challenge; back: string }) {
-  const { p, t, set, update } = usePlayer()
+export default function Workbench({
+  task,
+  back,
+  blocked,
+}: {
+  task: Challenge
+  back: string
+  blocked: boolean
+}) {
+  const { p, t, set, update, notify, volatile } = usePlayer()
   const entry = p.entries[task.key]
+  const runs = entry?.runs ?? []
+  const editor = useRef<EditorHandle>(null)
+  const [canUndo, allowUndo] = useState(false)
+  const [canRedo, allowRedo] = useState(false)
   const [win, finish] = useState<Win | undefined>(() => (entry?.draft ? undefined : entry?.win))
   const [draft, write] = useState<Draft>(() => entry?.draft ?? entry?.win ?? blank(task))
+  const latest = useRef(draft)
+  latest.current = draft
   const [panel, switchPanel] = useState<Panel>('problem')
   const [popup, dialog] = useState<Dialog>(null)
   const [busy, pending] = useState(false)
@@ -169,19 +188,19 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
     }
   }, [])
   useEffect(() => {
-    if (win || popup || !visible) return
+    if (win || popup || !visible || blocked) return
     const interval = window.setInterval(() => {
       seconds.current++
       start((d) => d)
     }, 1000)
     return () => clearInterval(interval)
-  }, [win, popup, visible])
-  useEffect(() => {
+  }, [win, popup, visible, blocked])
+  useLayoutEffect(() => {
     if (!win) update(task.key, { draft })
   }, [draft, win, task.key, update])
 
   async function execute(automatic = false) {
-    if (!automatic && (busy || win || popup)) return
+    if (!automatic && (busy || win || popup || blocked)) return
     const code = automatic ? task.starter : text.current
     if (!automatic && code !== task.starter) switchPanel('tests')
     ctl.current?.abort()
@@ -200,11 +219,18 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
     tested(code)
     result(report)
     clear((n) => n + 1)
+    if (!automatic) {
+      const point = checkpoint(
+        { ...latest.current, code, seconds: seconds.current, attempts: draft.attempts + 1 },
+        report,
+      )
+      update(task.key, { runs: keepRecent([...runs, point]) })
+    }
     if (!automatic && text.current === code) {
       switchPanel('tests')
       if (report.passed === task.tests.length && !report.error) {
         const record: Win = {
-          ...draft,
+          ...latest.current,
           code,
           seconds: seconds.current,
           attempts: draft.attempts + 1,
@@ -240,6 +266,17 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
     expandTests(false)
   }
 
+  function restore(code: string, point?: Checkpoint) {
+    editor.current?.restore(code)
+    if (point?.practice) start((d) => ({ ...d, revealed: true }))
+    result(undefined)
+    tested('')
+    expandTests(false)
+    switchPanel('code')
+    dialog(null)
+    notify(t('已恢复代码，可撤销', 'Code restored. Undo is available.'))
+  }
+
   const panelLabel = t('代码编辑器', 'Editor')
   const runBtn = (
     <button
@@ -268,14 +305,14 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
         <span className="head-divider" />
         <a href={back} className="back">
           <LayoutGrid />
-          {t('返回题库', 'Library')}
+          {back.startsWith('#/sprint/') ? t('返回速答', 'Sprint') : t('返回题库', 'Library')}
         </a>
         <div className="work-actions">
           {!win && (
             <button
               className="timer"
               disabled={busy}
-              aria-label={t('暂停挑战', 'Pause timer')}
+              aria-label={clock(draft.seconds) + ' · ' + t('暂停挑战', 'Pause timer')}
               title={t('暂停挑战', 'Pause timer')}
               onClick={() => dialog('pause')}
             >
@@ -326,7 +363,12 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
           />
         </aside>
         {win ? (
-          <Review task={task} win={win} share={() => dialog('share')} />
+          <Review
+            task={task}
+            win={win}
+            share={() => dialog('share')}
+            history={runs.length ? () => dialog('runs') : undefined}
+          />
         ) : (
           <div className={'right-pane' + (expand ? ' bigger' : '')}>
             <section className="editor-card" aria-label={panelLabel}>
@@ -335,9 +377,38 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
                   <span className="js-icon">JS</span>solution.js
                 </div>
                 <span className="autosave">
-                  <Check />
-                  {t('已保存', 'Saved')}
+                  {volatile ? <Info /> : <Check />}
+                  {volatile ? t('未保存', 'Unsaved') : t('已保存', 'Saved')}
                 </span>
+                <button
+                  className="icon-btn editor-undo"
+                  title={t('撤销', 'Undo')}
+                  aria-label={t('撤销', 'Undo')}
+                  disabled={!canUndo}
+                  onClick={() => editor.current?.undo()}
+                >
+                  <Undo2 />
+                </button>
+                <button
+                  className="icon-btn editor-redo"
+                  title={t('重做', 'Redo')}
+                  aria-label={t('重做', 'Redo')}
+                  disabled={!canRedo}
+                  onClick={() => editor.current?.redo()}
+                >
+                  <Redo2 />
+                </button>
+                <button
+                  className="icon-btn editor-history"
+                  title={t('运行历史', 'Run history')}
+                  aria-label={t('运行历史', 'Run history')}
+                  onClick={() => dialog('runs')}
+                  disabled={busy}
+                >
+                  <History />
+                  <span>{t('运行历史', 'History')}</span>
+                  {runs.length > 0 && <b>{runs.length}</b>}
+                </button>
                 <button
                   className="icon-btn zoom"
                   aria-label={t('减小字号', 'Smaller text')}
@@ -374,6 +445,11 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
                 </button>
               </div>
               <Editor
+                ref={editor}
+                onHistory={(previous, next) => {
+                  allowUndo(previous)
+                  allowRedo(next)
+                }}
                 key={editorID}
                 initial={draft.code}
                 font={font}
@@ -447,6 +523,16 @@ export default function Workbench({ task, back }: { task: Challenge; back: strin
         </Modal>
       )}
       {popup === 'share' && win && <Share task={task} win={win} close={() => dialog(null)} />}
+      {popup === 'runs' && (
+        <RunHistory
+          task={task}
+          runs={runs}
+          current={win?.code ?? draft.code}
+          practicing={draft.revealed}
+          restore={win ? undefined : restore}
+          close={() => dialog(null)}
+        />
+      )}
       {popup === 'pause' && (
         <Modal title={t('挑战已暂停', 'Timer paused')} close={() => dialog(null)}>
           <div className="paused">

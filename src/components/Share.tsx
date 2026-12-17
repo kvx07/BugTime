@@ -13,7 +13,9 @@ export default function Share({ task, win, close }: { task: Challenge; win: Win;
   const [png, setPng] = useState('')
   const [copied, copy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const url = location.protocol === 'file:' ? '' : new URL(playLink(task.number), location.href).href
+  const url = /^https?:$/.test(location.protocol)
+    ? new URL(playLink(task.number), location.origin + location.pathname).href
+    : ''
   const file = 'BugTime-' + task.number + '.png'
   const title = t(...task.title)
   const label = win.revealed ? t('完成练习', 'Practice complete') : t('修复成功', 'Bug fixed')

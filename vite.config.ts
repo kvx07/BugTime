@@ -6,9 +6,24 @@ import { readFileSync, writeFileSync } from 'node:fs'
 /** The portable edition can run directly from a local file without a server. */
 export default defineConfig(({ mode }) => {
   const portable = mode === 'portable'
+  const site = process.env.BUGTIME_SITE_URL
   return {
     plugins: [
       react(),
+      {
+        name: 'bugtime-link-preview',
+        apply: 'build',
+        transformIndexHtml() {
+          if (portable || !site) return
+          const image = new URL('link-preview.png', site)
+          return [
+            ['og:image', image.href],
+            ['og:image:width', '1200'],
+            ['og:image:height', '630'],
+            ['og:image:alt', 'BugTime. Fix 30 real JavaScript bugs from 12 open-source projects.'],
+          ].map(([property, content]) => ({ tag: 'meta', attrs: { property, content } }))
+        },
+      },
       ...(portable
         ? [
             viteSingleFile({ outputFileName: 'BugTime.html' }),

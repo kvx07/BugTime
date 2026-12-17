@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useImperativeHandle, type Ref } from 'react'
 import { EditorState } from '@codemirror/state'
 import {
   EditorView,
@@ -9,7 +9,17 @@ import {
   drawSelection,
   highlightSpecialChars,
 } from '@codemirror/view'
-import { indentWithTab, defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import {
+  indentWithTab,
+  defaultKeymap,
+  history,
+  historyKeymap,
+  isolateHistory,
+  undo,
+  redo,
+  undoDepth,
+  redoDepth,
+} from '@codemirror/commands'
 import { bracketMatching, indentOnInput, syntaxHighlighting, HighlightStyle } from '@codemirror/language'
 import { tags as tag } from '@lezer/highlight'
 import { javascript } from '@codemirror/lang-javascript'
@@ -59,22 +69,51 @@ const theme = EditorView.theme(
   { dark: true },
 )
 
+export type EditorHandle = { restore: (code: string) => void; undo: () => void; redo: () => void }
 export default function Editor({
+  ref,
   initial,
   change,
+  onHistory,
   run,
   font,
 }: {
+  ref?: Ref<EditorHandle>
   initial: string
+  onHistory: (previous: boolean, next: boolean) => void
   change: (text: string) => void
   run: () => void
   font: number
 }) {
-  const { t } = usePlayer()
+  const { t, notify } = usePlayer()
   const container = useRef<HTMLDivElement>(null)
-  const props = useRef({ run, change })
-  props.current = { run, change }
+  const current = useRef<EditorView | null>(null)
+  const limit = () =>
+    notify(t('代码长度上限为 20,000 个字符。', 'Code is limited to 20,000 characters.'))
+  const props = useRef({ run, change, onHistory, limit })
+  props.current = { run, change, onHistory, limit }
   const label = t('JavaScript 代码编辑器', 'JavaScript code editor')
+  useImperativeHandle(
+    ref,
+    () => ({
+      restore(code) {
+        const view = current.current!
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: code },
+          selection: { anchor: 0 },
+          scrollIntoView: true,
+          annotations: isolateHistory.of('full'),
+        })
+      },
+      undo() {
+        if (current.current) undo(current.current)
+      },
+      redo() {
+        if (current.current) redo(current.current)
+      },
+    }),
+    [],
+  )
   useLayoutEffect(() => {
     const view = new EditorView({
       parent: container.current!,
@@ -114,13 +153,28 @@ export default function Editor({
             indentWithTab,
           ]),
           EditorView.updateListener.of((transaction) => {
-            if (transaction.docChanged) props.current.change(transaction.state.doc.toString())
+            if (transaction.docChanged) {
+              props.current.change(transaction.state.doc.toString())
+              props.current.onHistory(undoDepth(transaction.state) > 0, redoDepth(transaction.state) > 0)
+            }
           }),
-          EditorState.transactionFilter.of((tr) => (tr.newDoc.length > 20000 ? [] : tr)),
+          EditorState.transactionFilter.of((tr) => {
+            if (tr.newDoc.length <= 20000) return tr
+            queueMicrotask(() => props.current.limit())
+            return []
+          }),
         ],
       }),
     })
-    return () => view.destroy()
+    current.current = view
+    props.current.onHistory(false, false)
+    return () => {
+      view.destroy()
+      current.current = null
+    }
+  }, [])
+  useLayoutEffect(() => {
+    current.current?.contentDOM.setAttribute('aria-label', label)
   }, [label])
   return (
     <div

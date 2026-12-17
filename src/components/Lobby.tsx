@@ -1,5 +1,7 @@
 import { badgeUrl } from '../card'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { siGithub } from 'simple-icons'
+import { sprintLink, sprintRoute, scoreOf, sprintLength } from '../sprint'
 import {
   Bookmark,
   Check,
@@ -18,6 +20,7 @@ import {
   Award,
   Star,
   CalendarDays,
+  Zap,
 } from 'lucide-react'
 import { challenges, daily, projects } from '../challenges'
 import { clock, localDate, statusOf, streak } from '../profile'
@@ -26,7 +29,8 @@ import { BookmarkBtn, Difficulty, Estimate, Logo, Preferences, Project, Status }
 import { Avatar, Bolt, PlayPixel, ProjectIcon, TrophyArt } from './Art'
 import type { Challenge } from '../challenges/model'
 
-type Section = 'lobby' | 'saved' | 'progress'
+const Sprint = lazy(() => import('./Sprint'))
+type Section = 'lobby' | 'saved' | 'progress' | 'sprint'
 
 function Header({ section }: { section: Section }) {
   const { t } = usePlayer()
@@ -35,15 +39,35 @@ function Header({ section }: { section: Section }) {
       <div className="wrapper header-inner">
         <Logo />
         <nav aria-label={t('主导航', 'Navigation')}>
-          <a className={section === 'lobby' ? 'active' : ''} href="#/">
+          <a
+            aria-current={section === 'lobby' ? 'page' : undefined}
+            className={section === 'lobby' ? 'active' : ''}
+            href="#/"
+          >
             <Gamepad2 />
             {t('挑战大厅', 'Challenges')}
           </a>
-          <a className={section === 'saved' ? 'active' : ''} href="#/saved">
+          <a
+            aria-current={section === 'sprint' ? 'page' : undefined}
+            className={section === 'sprint' ? 'active' : ''}
+            href="#/sprint"
+          >
+            <Zap />
+            {t('补丁速答', 'Patch Sprint')}
+          </a>
+          <a
+            aria-current={section === 'saved' ? 'page' : undefined}
+            className={section === 'saved' ? 'active' : ''}
+            href="#/saved"
+          >
             <Bookmark />
             {t('我的收藏', 'Saved')}
           </a>
-          <a className={section === 'progress' ? 'active' : ''} href="#/progress">
+          <a
+            aria-current={section === 'progress' ? 'page' : undefined}
+            className={section === 'progress' ? 'active' : ''}
+            href="#/progress"
+          >
             <Trophy />
             {t('我的战绩', 'Progress')}
           </a>
@@ -97,10 +121,18 @@ function Hero() {
             <span className="js-icon">JS</span>JavaScript
           </span>
         </div>
-        <a className="btn cta" href={playLink(task.number)}>
-          {solved && !e?.draft ? <BookOpenCheck /> : <PlayPixel />}
-          {caption}
-        </a>
+        <div className="hero-actions">
+          <a className="btn cta" href={playLink(task.number)}>
+            {solved && !e?.draft ? <BookOpenCheck /> : <PlayPixel />}
+            {caption}
+          </a>
+          <a className="btn sprint-cta" href="#/sprint">
+            <Zap />
+            {p.sprints?.[localDate(date)]?.step === sprintLength
+              ? t('速答成绩', 'Sprint results')
+              : t('5 题速答', '5 quick picks')}
+          </a>
+        </div>
       </div>
     </section>
   )
@@ -298,7 +330,7 @@ function Library({ saved }: { saved: boolean }) {
             <input
               ref={input}
               aria-label={t('搜索题目或项目', 'Search challenges or projects')}
-              placeholder={t('搜索题目或项目', 'Search challenges')}
+              placeholder={t('搜索题目或项目', 'Search bugs')}
               value={q}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
@@ -429,6 +461,60 @@ function Library({ saved }: { saved: boolean }) {
   )
 }
 
+function SprintLog() {
+  const { p, t } = usePlayer()
+  const rounds = Object.entries(p.sprints ?? {}).reverse()
+  const completed = rounds.filter(([, state]) => state.answers.length === sprintLength)
+  const [expanded, show] = useState(false)
+  return (
+    <section className="sprint-log">
+      <h2>
+        <Zap size={22} />
+        {t('补丁速答', 'Patch Sprint')}{' '}
+        <span className="count">
+          {completed.length} {t('局完成', 'finished')}
+        </span>
+      </h2>
+      {!rounds.length ? (
+        <div className="sprint-log-intro">
+          <p>
+            {t(
+              '每局 5 题，选出能通过测试的补丁。速答成绩单独记录。',
+              'Pick a passing patch for five bugs. Sprint scores are separate from coding progress.',
+            )}
+          </p>
+          <a className="btn soft" href="#/sprint">
+            {t('开始速答', 'Start sprint')}
+            <ChevronRight />
+          </a>
+        </div>
+      ) : (
+        <>
+          <div className="sprint-log-games">
+            {rounds.slice(0, expanded ? undefined : 3).map(([seed, state]) => (
+              <a key={seed} href={sprintLink(seed)}>
+                <span>
+                  {seed[0] === 'r' ? t('随机局', 'Shuffle') : t('每日速答', 'Daily')}{' '}
+                  <code>{seed[0] === 'r' ? seed.slice(1).toUpperCase() : seed}</code>
+                </span>
+                <span>
+                  {state.step === sprintLength ? scoreOf(state) + '/5' : t('继续', 'Resume')}
+                  <ChevronRight size={18} />
+                </span>
+              </a>
+            ))}
+          </div>
+          {rounds.length > 3 && (
+            <button className="btn light" aria-expanded={expanded} onClick={() => show(!expanded)}>
+              {expanded ? t('收起', 'Show less') : t('查看全部', 'Show all')}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 function Progress() {
   const { p, t, profile } = usePlayer()
   const solved = challenges.filter((c) => statusOf(p.entries[c.key]) === 'solved')
@@ -535,6 +621,7 @@ function Progress() {
           {t('下载', 'Download')}
         </a>
       </div>
+      <SprintLog />
       <h2>{t('挑战记录', 'Recent challenges')}</h2>
       {entries.length ? (
         <ChallengeList list={entries} showDate />
@@ -551,19 +638,47 @@ function Progress() {
   )
 }
 
-export function Lobby({ section }: { section: Section }) {
+export function Lobby({ route }: { route: string }) {
   const { t } = usePlayer()
+  const sprint = sprintRoute(route)
+  const section =
+    route === '#/saved' ? 'saved' : route === '#/progress' ? 'progress' : sprint ? 'sprint' : 'lobby'
   return (
     <>
       <Header section={section} />
       <main className="wrapper home">
         {section === 'lobby' && <Hero />}
-        {section === 'progress' ? <Progress /> : <Library key={section} saved={section === 'saved'} />}
+        {sprint ? (
+          <Suspense
+            fallback={
+              <div className="loading">
+                <img src="./bug.svg" width="40" alt="BugTime" />
+              </div>
+            }
+          >
+            <Sprint key={sprint.seed} {...sprint} />
+          </Suspense>
+        ) : section === 'progress' ? (
+          <Progress />
+        ) : (
+          <Library key={section} saved={section === 'saved'} />
+        )}
       </main>
       <footer className="wrapper footer">
         <span>
-          BugTime <span>v1.0</span>
+          BugTime <span>v1.1</span>
         </span>
+        <a
+          className="github-link"
+          href="https://github.com/kvx07/BugTime"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <svg aria-hidden width="17" height="17" viewBox="0 0 24 24">
+            <path d={siGithub.path} fill="currentColor" />
+          </svg>
+          GitHub
+        </a>
         <a href="./NOTICES.txt" download="BugTime-NOTICES.txt" target="_blank" rel="noreferrer">
           {t('开源许可', 'Licenses')}
         </a>

@@ -1080,3 +1080,186 @@ kbd {
   height: 48px;
   gap: 12px;
 }
+/* Keep the full library in reach on a phone. */
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sprint-cta {
+  margin: 28px 0 4px;
+  height: 46px;
+  border: 1px solid #b9aaed85;
+  background: #271864cb;
+  color: white;
+  font-size: 0.96rem;
+  font-weight: 600;
+  padding: 0 19px;
+}
+.sprint-cta:hover {
+  background: #45308e;
+  border-color: #d1c5ff;
+}
+.sprint-cta svg {
+  color: #ffd35b;
+  fill: #ffd35b;
+}
+.footer {
+  gap: 20px;
+  align-items: center;
+}
+.footer .github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-weight: 600;
+}
+.sprint-log h2 > svg {
+  color: var(--purple);
+}
+.sprint-log-games,
+.sprint-log-intro {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.sprint-log-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  font-size: 0.94rem;
+}
+.sprint-log-games {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+.sprint-log-games a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  font-weight: 600;
+  background: var(--surface);
+  padding: 16px 18px;
+}
+.sprint-log-games a:hover {
+  background: var(--hover);
+}
+.sprint-log-games a > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--bold);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.sprint-log-games code {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.sprint-log > button {
+  margin-top: 12px;
+}
+@media (min-width: 841px) and (max-width: 1050px) {
+  .header-inner nav {
+    gap: 16px;
+    margin-left: 26px;
+  }
+  .header-inner nav a {
+    font-size: 0.89rem;
+    gap: 6px;
+  }
+  .header-inner .brand {
+    font-size: 1.47rem;
+  }
+  .header-inner .preferences {
+    gap: 0;
+  }
+  .header-inner .avatar-btn {
+    margin-left: 5px;
+  }
+}
+@media (min-width: 841px) and (max-width: 925px) {
+  .header-inner nav a svg {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .sprint-log-games {
+    display: flex;
+    flex-direction: column;
+  }
+  .sprint-log-games code {
+    display: inline-block;
+    margin-left: 8px;
+  }
+  .sprint-log-games a {
+    padding: 13px 16px;
+  }
+}
+@media (max-width: 700px) {
+  .hero-actions {
+    gap: 10px;
+  }
+  .sprint-cta {
+    margin: 21px 0 4px;
+    height: 39px;
+    font-size: 0.87rem;
+    padding: 0 14px;
+  }
+  .sprint-log-intro {
+    padding: 18px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@media (max-width: 540px) {
+  .header-inner nav a {
+    padding-inline: 1px;
+    gap: 5px;
+    font-size: 0.84rem;
+  }
+  .header-inner nav a svg {
+    width: 16px;
+    height: 16px;
+  }
+  .sprint-cta {
+    display: none;
+  }
+  .footer {
+    font-size: 0.8rem;
+    gap: 12px;
+  }
+}
+@media (max-width: 424px) {
+  .header-inner nav a svg {
+    display: none;
+  }
+  .header-inner nav a {
+    font-size: clamp(0.775rem, 3.6vw, 0.92rem);
+    padding-inline: 3px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 365px) {
+  .header-inner nav {
+    gap: 4px;
+  }
+  .header-inner nav a {
+    font-size: 0.765rem;
+    padding: 0;
+  }
+  .footer > span span {
+    display: none;
+  }
+}

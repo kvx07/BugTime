@@ -147,12 +147,14 @@ export function Modal({
   children,
   wide = false,
   hideHeading = false,
+  requireChoice = false,
 }: {
   title: string
   close: () => void
   children: ReactNode
   wide?: boolean
   hideHeading?: boolean
+  requireChoice?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { t } = usePlayer()
@@ -168,11 +170,12 @@ export function Modal({
       className={wide ? 'modal wide' : 'modal'}
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        if (!requireChoice) close()
       }}
       onClick={(e) => {
         const rect = ref.current!.getBoundingClientRect()
         if (
+          !requireChoice &&
           e.target === ref.current &&
           (e.clientX < rect.left ||
             e.clientX > rect.right ||
@@ -183,16 +186,18 @@ export function Modal({
       }}
     >
       {!hideHeading && <h2>{title}</h2>}
-      <button className="icon-btn close" onClick={close} aria-label={t('关闭', 'Close')}>
-        <X />
-      </button>
+      {!requireChoice && (
+        <button className="icon-btn close" onClick={close} aria-label={t('关闭', 'Close')}>
+          <X />
+        </button>
+      )}
       {children}
     </dialog>
   )
 }
 
 export function Settings({ close }: { close: () => void }) {
-  const { p, set, t, notify } = usePlayer()
+  const { p, set, replaceProfile, t, notify } = usePlayer()
   const [name, rename] = useState(p.name)
   const [avatar, select] = useState(p.avatar)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -287,9 +292,13 @@ export function Settings({ close }: { close: () => void }) {
             <button
               className="btn primary"
               onClick={() => {
-                set(restore)
+                const saved = replaceProfile(restore)
                 close()
-                notify(t('已导入进度', 'Progress restored'))
+                notify(
+                  saved
+                    ? t('已导入进度', 'Progress restored')
+                    : t('进度仅载入本次会话', 'Loaded for this session only'),
+                )
               }}
             >
               {t('确认覆盖', 'Replace local progress')}
@@ -309,6 +318,63 @@ export function Settings({ close }: { close: () => void }) {
         <Check />
         {t('保存设置', 'Save settings')}
       </button>
+    </Modal>
+  )
+}
+export function ChooseDraft({
+  local,
+  remote,
+  choose,
+}: {
+  local?: Entry
+  remote?: Entry
+  choose: (here: boolean) => void
+}) {
+  const { t } = usePlayer()
+  return (
+    <Modal
+      title={t('另一页也在编辑这道题', 'This bug changed in another tab')}
+      close={() => {}}
+      requireChoice
+      wide
+    >
+      <div className="storage-conflict">
+        <p>
+          {t(
+            '自动保存已暂停。选择要继续使用的版本，另一份代码可以先下载。',
+            'Autosave is paused. Download a copy before choosing which version to keep.',
+          )}
+        </p>
+        {[local, remote].map((entry, i) => {
+          const code = (entry?.draft ?? entry?.win)?.code
+          return (
+            <div key={i}>
+              <strong>{i ? t('另一个标签页', 'Other tab') : t('本页', 'This tab')}</strong>
+              {code !== undefined && (
+                <a
+                  download={i ? 'bugtime-other.txt' : 'bugtime-here.txt'}
+                  href={
+                    'data:text/plain;charset=utf-8,' +
+                    encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(code)))
+                  }
+                >
+                  <Download size={15} />
+                  {t('下载代码', 'Download code')}
+                </a>
+              )}
+              <pre>{code || t('没有代码', 'No code')}</pre>
+            </div>
+          )
+        })}
+        <div className="modal-actions">
+          <button className="btn light" onClick={() => choose(true)}>
+            {t('保留本页', 'Keep this tab')}
+          </button>
+          <button className="btn primary" onClick={() => choose(false)}>
+            {t('载入另一页', 'Load other tab')}
+          </button>
+        </div>
+      </div>
     </Modal>
   )
 }

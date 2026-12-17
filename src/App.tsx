@@ -1,23 +1,29 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { AppContext } from './context'
 import { findTask } from './challenges'
-import { readProfile, storageKey, type Entry } from './profile'
+import { localDate, type Entry } from './profile'
+import { useSyncedProfile } from './profileSync'
+import { sprintLink } from './sprint'
 import { Lobby } from './components/Lobby'
-import { Settings } from './components/Common'
+import { Settings, ChooseDraft } from './components/Common'
 import './base.css'
 import './home.css'
 
 const Workbench = lazy(() => import('./components/Workbench'))
 
+function readRoute() {
+  if (location.hash === '#/sprint') history.replaceState(null, '', sprintLink(localDate()))
+  return location.hash
+}
+
 export default function App() {
-  const [p, set] = useState(readProfile)
   const [settings, show] = useState(false)
-  const [route, go] = useState(location.hash)
+  const [route, go] = useState(readRoute)
   const [toast, message] = useState('')
-  const [volatile, setVolatile] = useState(false)
   const timer = useRef(0)
   const task = findTask(route.match(/^#\/challenge\/(\d{3})$/)?.[1] ?? '')
-  const section = route === '#/saved' ? 'saved' : route === '#/progress' ? 'progress' : 'lobby'
+  const { p, set, replaceProfile, volatile, conflict, choose, generation } = useSyncedProfile(task?.key)
+  const sprint = route.startsWith('#/sprint/')
   const lastHall = useRef('#/')
   const scroll = useRef(0)
 
@@ -39,21 +45,19 @@ export default function App() {
     document.documentElement.dataset.theme = p.dark ? 'dark' : 'light'
     document.documentElement.lang = p.lang === 'zh' ? 'zh-CN' : 'en'
     document.title =
-      (task ? task.title[p.lang === 'zh' ? 0 : 1] + ' · ' : '') +
+      (task
+        ? task.title[p.lang === 'zh' ? 0 : 1] + ' · '
+        : sprint
+          ? p.lang === 'zh'
+            ? '补丁速答 · '
+            : 'Patch Sprint · '
+          : '') +
       (p.lang === 'zh' ? 'BugTime · 开源调试挑战' : 'BugTime · Open-source debugging challenges')
-  }, [p.dark, p.lang, task])
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(p))
-      setVolatile(false)
-    } catch {
-      setVolatile(true)
-    }
-  }, [p])
+  }, [p.dark, p.lang, task, sprint])
   useEffect(() => {
     history.scrollRestoration = 'manual'
     const change = () => {
-      const next = location.hash
+      const next = readRoute()
       if (!task && next.startsWith('#/challenge/')) {
         lastHall.current = route || '#/'
         scroll.current = window.scrollY
@@ -69,19 +73,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', change)
   }, [route, task])
   return (
-    <AppContext.Provider value={{ p, set, update, notify, profile: () => show(true) }}>
+    <AppContext.Provider
+      value={{ p, set, replaceProfile, update, notify, volatile, profile: () => show(true) }}
+    >
       <div hidden={!!task}>
-        <Lobby
-          section={
-            task
-              ? lastHall.current === '#/saved'
-                ? 'saved'
-                : lastHall.current === '#/progress'
-                  ? 'progress'
-                  : 'lobby'
-              : section
-          }
-        />
+        <Lobby route={task ? lastHall.current : route} />
       </div>
       {task && (
         <Suspense
@@ -91,10 +87,22 @@ export default function App() {
             </div>
           }
         >
-          <Workbench key={task.key} task={task} back={lastHall.current} />
+          <Workbench
+            key={task.key + ':' + generation}
+            task={task}
+            back={lastHall.current}
+            blocked={!!conflict}
+          />
         </Suspense>
       )}
       {settings && <Settings close={() => show(false)} />}
+      {conflict && (
+        <ChooseDraft
+          local={p.entries[conflict.key]}
+          remote={conflict.incoming.entries[conflict.key]}
+          choose={choose}
+        />
+      )}
       <div className={'toast' + (toast ? ' show' : '')} role="status">
         {toast}
       </div>
